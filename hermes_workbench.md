@@ -1,6 +1,6 @@
-# Hermes 双机协同工作台方案 v2.1
+# Hermes 双机协同工作台方案 v2.2
 
-> **版本**: v2.1 · 2026-06-18  
+> **版本**: v2.2 · 2026-06-18  
 > **模型**: deepseek-v4-pro 深度思考版  
 > **目标**: NAS + 云服务器双 Hermes，共享状态，统一工作台，微信集成
 
@@ -371,6 +371,45 @@ for cid, _, target, _ in st.session_state.open_chats:
             st.session_state.unread.add(cid)
             save_persist()
 ```
+
+#### 修复3：Cron 任务不显示 + 卡片无说明 (2026-06-18)
+
+**症状**：Cron 页面只显示 crontab 和 cron.d 的系统任务，Hermes Cron (jobs.json) 的任务一个都不显示。卡片标题是原始命令文本，没有任务名称和说明。
+
+**根因**：`jobs.json` 结构是 `{"jobs": [...]}`，但代码直接遍历整个 JSON 对象，没取 `data["jobs"]`。crontab/cron.d 的展示也只显示命令原文。
+
+**修复**：
+```python
+# 1. 正确解析 jobs.json 结构
+data = json.loads(CRON_JOBS_JSON.read_text())
+job_list = data.get("jobs", data if isinstance(data, list) else [])
+for j in job_list:
+    schedule = j.get("schedule_display", "") or j.get("schedule", "")
+    if isinstance(schedule, dict):
+        schedule = schedule.get("display", schedule.get("expr", ""))
+    jobs.append({
+        "name": j.get("name", ""),
+        "prompt": j.get("prompt", ""),
+        "schedule": schedule,
+        "state": j.get("state", "unknown"),
+        "last_run_at": j.get("last_run_at", ""),
+        "next_run_at": j.get("next_run_at", ""),
+        "last_status": j.get("last_status", ""),
+        "source": "Hermes Cron",
+    })
+
+# 2. 卡片展示优化：标题显示任务名称，展开后显示调度/说明/执行时间/状态
+with st.expander(f"{status} {name}{state_tag}"):
+    st.markdown(f"**调度:** `{schedule}`")
+    if prompt:
+        st.markdown(f"**说明:** {prompt[:200]}")
+    if last_run:
+        st.markdown(f"**上次执行:** {last_run}")
+    if next_run:
+        st.markdown(f"**下次执行:** {next_run}")
+```
+
+**额外**：`@st.cache_data(ttl=30, version=2)` 加版本号强制刷新缓存，避免旧函数缓存残留。
 
 ---
 

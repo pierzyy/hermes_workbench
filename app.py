@@ -396,18 +396,37 @@ def get_cron_jobs():
     if CRON_JOBS_JSON.exists():
         try:
             data = json.loads(CRON_JOBS_JSON.read_text())
-            for j in (data if isinstance(data, list) else [data]):
-                jobs.append({"id": j.get("id",""), "name": j.get("name",j.get("prompt","")[:50]),
-                            "schedule": j.get("schedule",""), "source": "jobs.json", "enabled": j.get("enabled",True)})
+            job_list = data.get("jobs", data if isinstance(data, list) else [])
+            for j in job_list:
+                schedule = j.get("schedule_display", "") or j.get("schedule", "")
+                if isinstance(schedule, dict):
+                    schedule = schedule.get("display", schedule.get("expr", ""))
+                jobs.append({
+                    "id": j.get("id", ""),
+                    "name": j.get("name", ""),
+                    "prompt": j.get("prompt", ""),
+                    "schedule": schedule,
+                    "state": j.get("state", "unknown"),
+                    "enabled": j.get("enabled", j.get("state") != "paused"),
+                    "last_run_at": j.get("last_run_at", ""),
+                    "next_run_at": j.get("next_run_at", ""),
+                    "last_status": j.get("last_status", ""),
+                    "source": "Hermes Cron",
+                })
         except:
             pass
     try:
-        r = subprocess.run(["crontab","-l"], capture_output=True, text=True, timeout=5)
+        r = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=5)
         for line in r.stdout.strip().split('\n'):
             line = line.strip()
             if line and not line.startswith('#'):
-                jobs.append({"id": f"cron_{hash(line)&0xffff}", "name": line[:80],
-                            "schedule": " ".join(line.split()[:5]), "source": "crontab", "enabled": True})
+                parts = line.split(None, 5)
+                schedule = " ".join(parts[:5]) if len(parts) >= 5 else ""
+                desc = parts[5] if len(parts) >= 6 else line[:80]
+                jobs.append({"id": f"cron_{hash(line)&0xffff}", "name": desc[:80],
+                            "prompt": "", "schedule": schedule, "source": "crontab",
+                            "enabled": True, "state": "active",
+                            "last_run_at": "", "next_run_at": "", "last_status": ""})
     except:
         pass
     cd = Path("/etc/cron.d")
@@ -417,8 +436,13 @@ def get_cron_jobs():
                 for line in f.read_text().split('\n'):
                     line = line.strip()
                     if line and not line.startswith('#') and not line.startswith('SHELL') and not line.startswith('PATH'):
-                        jobs.append({"id": f"crond_{f.name}", "name": line[:80],
-                                    "schedule": "", "source": f"cron.d/{f.name}", "enabled": True})
+                        parts = line.split(None, 5)
+                        schedule = " ".join(parts[:5]) if len(parts) >= 5 else ""
+                        desc = parts[5] if len(parts) >= 6 else line[:80]
+                        jobs.append({"id": f"crond_{f.name}", "name": desc[:80],
+                                    "prompt": "", "schedule": schedule, "source": f"cron.d/{f.name}",
+                                    "enabled": True, "state": "active",
+                                    "last_run_at": "", "next_run_at": "", "last_status": ""})
     return jobs
 
 
@@ -989,16 +1013,26 @@ elif st.session_state.nav_tab == "cron":
             st.markdown(f"#### {src} ({len(src_jobs)})")
             for j in src_jobs:
                 status = "🟢" if j["enabled"] else "🔴"
-                name = j['name']
-                parts = name.split()
-                if len(parts) > 5:
-                    desc = ' '.join(parts[5:])[:80]
-                else:
-                    desc = name[:80]
-                with st.expander(f"{status} {desc}"):
-                    st.markdown(f"**完整命令:** `{name}`")
-                    st.markdown(f"**调度:** `{j['schedule']}`")
-                    st.markdown(f"**来源:** {j['source']}")
+                state = j.get("state", "")
+                state_tag = f" · {state}" if state and state != "active" else ""
+                name = j["name"] or j["schedule"]
+                schedule = j["schedule"]
+                prompt = j.get("prompt", "")
+                last_run = j.get("last_run_at", "")
+                next_run = j.get("next_run_at", "")
+                last_status = j.get("last_status", "")
+
+                with st.expander(f"{status} {name}{state_tag}"):
+                    st.markdown(f"**调度:** `{schedule}`")
+                    if prompt:
+                        st.markdown(f"**说明:** {prompt[:200]}")
+                    if last_run:
+                        st.markdown(f"**上次执行:** {last_run}")
+                    if next_run:
+                        st.markdown(f"**下次执行:** {next_run}")
+                    if last_status:
+                        st.markdown(f"**状态:** {last_status}")
+                    st.markdown(f"**来源:** {src}")
 
     if cron_scope in ("全部", "云端") and cloud_available():
         st.markdown("#### ☁️ 云端 Cron")
