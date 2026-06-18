@@ -1,0 +1,92 @@
+# FRP Client Config — NAS 端
+# 云服务器（frps）准备好后，修改 serverAddr 为云服务器公网 IP
+
+serverAddr = "106.12.90.23"
+serverPort = 7000
+
+# 认证（建议云服务器端也配同样的 token）
+auth.token = "frp_nas_2026"
+
+# 日志
+log.to = "/opt/data/frp/frpc.log"
+log.level = "info"
+log.maxDays = 7
+
+# ── 代理列表 ──────────────────────────
+
+[[proxies]]
+name = "aionui"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 25808
+remotePort = 25808
+
+[[proxies]]
+name = "qbit2"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8888
+remotePort = 7501
+
+[[proxies]]
+name = "uptime"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 3002
+remotePort = 3002
+
+[[proxies]]
+name = "homepage"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 3001
+remotePort = 3001
+
+[[proxies]]
+name = "dailyreport"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 25600
+remotePort = 25600
+
+[[proxies]]
+name = "fundadvisor"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 25601
+remotePort = 25601
+
+[[proxies]]
+name = "fundapi"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8502
+remotePort = 25605
+
+[[proxies]]
+name = "missioncontrol"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 25602
+remotePort = 25602
+
+[[proxies]]
+name = "nas-ssh"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 2222
+remotePort = 2223
+
+[[proxies]]
+name = "hermes-webui"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 25603
+remotePort = 25603
+
+[[proxies]]
+name = "workbench"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 25610
+remotePort = 25610

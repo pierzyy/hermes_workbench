@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+open_chats.json
+.env
+config.yaml
+*.db
